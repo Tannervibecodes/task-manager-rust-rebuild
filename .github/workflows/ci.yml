@@ -22,7 +22,7 @@ jobs:
       matrix:
         toolchain: [stable-x86_64-pc-windows-msvc, stable-x86_64-pc-windows-gnu]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ matrix.toolchain }}
