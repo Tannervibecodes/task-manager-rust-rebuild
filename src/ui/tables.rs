@@ -45,11 +45,8 @@ impl App {
         let snap = self.snap.clone();
         let q = self.search.trim().to_lowercase();
         let s = self.det_sort;
-        let mut v: Vec<&ProcInfo> = snap
-            .procs
-            .iter()
-            .filter(|p| matches(&q, &[&p.name, &p.description, &p.user, &p.pid.to_string()]))
-            .collect();
+        let mut v: Vec<&ProcInfo> =
+            snap.procs.iter().filter(|p| matches(&q, &[&p.name, &p.description, &p.user, &p.pid.to_string()])).collect();
         v.sort_by(|a, b| {
             let o = match s.col {
                 DCol::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
@@ -69,10 +66,10 @@ impl App {
         let sel = self.sel_pid.and_then(|pid| snap.procs.iter().find(|p| p.pid == pid));
         let mut acts = Vec::new();
         page_bar(ui, "Details", |ui| {
-            if ui.add_enabled(sel.is_some(), egui::Button::new("⊘ End task")).clicked() {
-                if let Some(p) = sel {
-                    acts.push(Action::EndTask { pid: p.pid, name: p.name.clone(), critical: p.critical });
-                }
+            if ui.add_enabled(sel.is_some(), egui::Button::new("⊘ End task")).clicked()
+                && let Some(p) = sel
+            {
+                acts.push(Action::EndTask { pid: p.pid, name: p.name.clone(), critical: p.critical });
             }
             if ui.button("➕ Run new task").clicked() {
                 acts.push(Action::RunDialog);
@@ -226,20 +223,20 @@ impl App {
                 acts.push(Action::OpenServices);
             }
             let st = sel.as_ref().map(|x| x.state);
-            if ui.add_enabled(st == Some(SvcState::Running), egui::Button::new("⟳ Restart")).clicked() {
-                if let Some(x) = &sel {
-                    acts.push(Action::SvcRestart(x.name.clone()));
-                }
+            if ui.add_enabled(st == Some(SvcState::Running), egui::Button::new("⟳ Restart")).clicked()
+                && let Some(x) = &sel
+            {
+                acts.push(Action::SvcRestart(x.name.clone()));
             }
-            if ui.add_enabled(st == Some(SvcState::Running), egui::Button::new("⏹ Stop")).clicked() {
-                if let Some(x) = &sel {
-                    acts.push(Action::SvcStop(x.name.clone()));
-                }
+            if ui.add_enabled(st == Some(SvcState::Running), egui::Button::new("⏹ Stop")).clicked()
+                && let Some(x) = &sel
+            {
+                acts.push(Action::SvcStop(x.name.clone()));
             }
-            if ui.add_enabled(st == Some(SvcState::Stopped), egui::Button::new("⏵ Start")).clicked() {
-                if let Some(x) = &sel {
-                    acts.push(Action::SvcStart(x.name.clone()));
-                }
+            if ui.add_enabled(st == Some(SvcState::Stopped), egui::Button::new("⏵ Start")).clicked()
+                && let Some(x) = &sel
+            {
+                acts.push(Action::SvcStart(x.name.clone()));
             }
         });
         if let Some(pid) = filter {
@@ -438,15 +435,15 @@ impl App {
             if ui.button("Manage user accounts").clicked() {
                 acts.push(Action::ManageUsers);
             }
-            if ui.add_enabled(sel.is_some(), egui::Button::new("Sign off")).clicked() {
-                if let Some(s) = &sel {
-                    acts.push(Action::Logoff { id: s.id, user: s.user.clone() });
-                }
+            if ui.add_enabled(sel.is_some(), egui::Button::new("Sign off")).clicked()
+                && let Some(s) = &sel
+            {
+                acts.push(Action::Logoff { id: s.id, user: s.user.clone() });
             }
-            if ui.add_enabled(sel.as_ref().is_some_and(|s| s.state == "Active"), egui::Button::new("Disconnect")).clicked() {
-                if let Some(s) = &sel {
-                    acts.push(Action::Disconnect { id: s.id, user: s.user.clone() });
-                }
+            if ui.add_enabled(sel.as_ref().is_some_and(|s| s.state == "Active"), egui::Button::new("Disconnect")).clicked()
+                && let Some(s) = &sel
+            {
+                acts.push(Action::Disconnect { id: s.id, user: s.user.clone() });
             }
         });
 
@@ -458,7 +455,8 @@ impl App {
         for s in &sessions {
             let mut procs: Vec<&ProcInfo> = snap.procs.iter().filter(|p| p.session == s.id && p.pid != 0).collect();
             procs.sort_by(|a, b| b.cpu.total_cmp(&a.cpu).then(b.mem.cmp(&a.mem)));
-            let tot = procs.iter().fold([0.0f64; 4], |t, p| [t[0] + p.cpu as f64, t[1] + p.mem as f64, t[2] + p.disk, t[3].max(p.gpu as f64)]);
+            let tot =
+                procs.iter().fold([0.0f64; 4], |t, p| [t[0] + p.cpu as f64, t[1] + p.mem as f64, t[2] + p.disk, t[3].max(p.gpu as f64)]);
             rows.push(URow::User(s, tot, procs.len()));
             if self.user_expanded.contains(&s.id) {
                 rows.extend(procs.into_iter().map(URow::Proc));
@@ -525,10 +523,10 @@ impl App {
         if new_sel.is_some() {
             self.user_sel = new_sel;
         }
-        if let Some(id) = toggle {
-            if !self.user_expanded.remove(&id) {
-                self.user_expanded.insert(id);
-            }
+        if let Some(id) = toggle
+            && !self.user_expanded.remove(&id)
+        {
+            self.user_expanded.insert(id);
         }
         for a in acts {
             self.request(a);

@@ -5,7 +5,7 @@ use std::ffi::c_void;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{ERROR_SUCCESS, FILETIME, HANDLE};
-use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE};
+use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, IDXGIFactory1};
 use windows::Win32::System::Performance::*;
 use windows::Win32::System::ProcessStatus::{GetPerformanceInfo, PERFORMANCE_INFORMATION};
 use windows::Win32::System::Registry::*;
@@ -121,8 +121,7 @@ pub fn list_services(details: &mut HashMap<String, (String, String)>) -> Result<
         }
         match r {
             Ok(()) => break,
-            Err(e) if e.code().0 as u32 == 0x800700EA => {
-            }
+            Err(e) if e.code().0 as u32 == 0x800700EA => {}
             Err(e) => return Err(format!("Could not list services: {}", e.message())),
         }
     }
@@ -137,7 +136,7 @@ pub fn list_services(details: &mut HashMap<String, (String, String)>) -> Result<
         s.description = d;
         s.group = g;
     }
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.sort_by_key(|a| a.name.to_lowercase());
     Ok(out)
 }
 
@@ -157,9 +156,7 @@ fn service_details(m: &Sc, name: &str) -> (String, String) {
             desc = load_indirect(&pwstr_to_string(d.lpDescription));
         }
         let mut cfg: Vec<u64> = vec![0; 1024];
-        if QueryServiceConfigW(h.0, Some(cfg.as_mut_ptr() as *mut QUERY_SERVICE_CONFIGW), (cfg.len() * 8) as u32, &mut need)
-            .is_ok()
-        {
+        if QueryServiceConfigW(h.0, Some(cfg.as_mut_ptr() as *mut QUERY_SERVICE_CONFIGW), (cfg.len() * 8) as u32, &mut need).is_ok() {
             let c = &*(cfg.as_ptr() as *const QUERY_SERVICE_CONFIGW);
             let bin = pwstr_to_string(c.lpBinaryPathName);
             let lower = bin.to_ascii_lowercase();
@@ -184,8 +181,7 @@ fn admin_hint(e: &windows::core::Error) -> &'static str {
 
 pub fn start_service(name: &str) -> Result<(), String> {
     let s = open_service(name, SERVICE_START)?;
-    unsafe { StartServiceW(s.0, None) }
-        .map_err(|e| format!("Could not start {name}: {}{}", e.message().trim(), admin_hint(&e)))
+    unsafe { StartServiceW(s.0, None) }.map_err(|e| format!("Could not start {name}: {}{}", e.message().trim(), admin_hint(&e)))
 }
 
 pub fn stop_service(name: &str) -> Result<(), String> {
@@ -257,7 +253,7 @@ fn values(k: &Key) -> Vec<(String, u32, Vec<u8>)> {
 }
 
 fn reg_string(data: &[u8]) -> String {
-    let w: Vec<u16> = data.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let w: Vec<u16> = data.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
     from_wide(&w)
 }
 
@@ -265,7 +261,15 @@ pub fn reg_dword(root: HKEY, path: &str, value: &str) -> Option<u32> {
     let mut v = 0u32;
     let mut len = 4u32;
     let r = unsafe {
-        RegGetValueW(root, &HSTRING::from(path), &HSTRING::from(value), RRF_RT_REG_DWORD, None, Some(&mut v as *mut _ as *mut c_void), Some(&mut len))
+        RegGetValueW(
+            root,
+            &HSTRING::from(path),
+            &HSTRING::from(value),
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut v as *mut _ as *mut c_void),
+            Some(&mut len),
+        )
     };
     (r == ERROR_SUCCESS).then_some(v)
 }
@@ -387,7 +391,7 @@ pub fn list_startup() -> Vec<StartupEntry> {
             });
         }
     }
-    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.sort_by_key(|a| a.name.to_lowercase());
     out
 }
 
@@ -479,8 +483,7 @@ pub fn disconnect_session(id: u32) -> Result<(), String> {
 }
 
 pub fn logoff_session(id: u32) -> Result<(), String> {
-    unsafe { WTSLogoffSession(WTS_CURRENT_SERVER_HANDLE, id, false) }
-        .map_err(|e| format!("Could not sign off: {}", e.message().trim()))
+    unsafe { WTSLogoffSession(WTS_CURRENT_SERVER_HANDLE, id, false) }.map_err(|e| format!("Could not sign off: {}", e.message().trim()))
 }
 
 const NOCAP100: u32 = 0x0000_8000;
@@ -517,7 +520,7 @@ impl Pdh {
         let c = *self.counters.get(key)?;
         let mut v = PDH_FMT_COUNTERVALUE::default();
         let r = unsafe { PdhGetFormattedCounterValue(c, PDH_FMT(PDH_FMT_DOUBLE.0 | NOCAP100), None, &mut v) };
-        (r == 0 && v.CStatus == 0).then(|| unsafe { v.Anonymous.doubleValue })
+        (r == 0 && v.CStatus == 0).then_some(unsafe { v.Anonymous.doubleValue })
     }
 
     pub fn array(&self, key: &str) -> Vec<(String, f64)> {

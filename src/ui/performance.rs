@@ -113,7 +113,8 @@ impl App {
             if let Some(e) = list.iter().find(|e| e.sel == self.perf_sel) {
                 ui.label(RichText::new(format!("{}   {}", e.title, e.sub)).strong());
                 let size = ui.available_size();
-                if graph(ui, size, &[(&e.hist, e.color)], e.max, true).on_hover_text("Double-click to leave summary view").double_clicked() {
+                if graph(ui, size, &[(&e.hist, e.color)], e.max, true).on_hover_text("Double-click to leave summary view").double_clicked()
+                {
                     self.summary_view = false;
                 }
             }
@@ -163,7 +164,10 @@ impl App {
     fn cpu_detail(&mut self, ui: &mut egui::Ui, s: &Snapshot) {
         title(ui, "CPU", &s.cpu_static.name);
         ui.horizontal(|ui| {
-            caption(ui, if self.settings.per_core { "% Utilization per logical processor, 60 seconds" } else { "% Utilization over 60 seconds" });
+            caption(
+                ui,
+                if self.settings.per_core { "% Utilization per logical processor, 60 seconds" } else { "% Utilization over 60 seconds" },
+            );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let label = if self.settings.per_core { "Overall view" } else { "Logical processors view" };
                 if ui.small_button(label).clicked() {
@@ -267,7 +271,11 @@ fn mem_detail(ui: &mut egui::Ui, s: &Snapshot) {
     let in_use = m.in_use.saturating_sub(m.modified.unwrap_or(0));
     let mut parts = vec![(in_use as f32, Palette::MEM.gamma_multiply(0.75), format!("In use: {}", fmt::bytes(in_use)))];
     if let Some(md) = m.modified {
-        parts.push((md as f32, Palette::MEM.gamma_multiply(0.45), format!("Modified: {} (must be written to disk before reuse)", fmt::bytes(md))));
+        parts.push((
+            md as f32,
+            Palette::MEM.gamma_multiply(0.45),
+            format!("Modified: {} (must be written to disk before reuse)", fmt::bytes(md)),
+        ));
     }
     if let Some(sb) = m.standby {
         parts.push((sb as f32, Palette::MEM.gamma_multiply(0.22), format!("Standby: {} (cached data, freed on demand)", fmt::bytes(sb))));

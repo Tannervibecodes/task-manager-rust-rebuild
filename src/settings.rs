@@ -241,10 +241,8 @@ impl History {
             }
             let f: Vec<&str> = line.split('\t').collect();
             if f.len() >= 4 {
-                h.apps.insert(
-                    f[0].to_string(),
-                    Usage { cpu_secs: f[1].parse().unwrap_or(0.0), is_app: f[2] == "1", exe: f[3].to_string() },
-                );
+                h.apps
+                    .insert(f[0].to_string(), Usage { cpu_secs: f[1].parse().unwrap_or(0.0), is_app: f[2] == "1", exe: f[3].to_string() });
             }
         }
         h
@@ -279,10 +277,10 @@ impl History {
         if !self.dirty {
             return;
         }
-        if let Some(d) = data_dir() {
-            if std::fs::write(d.join("history.tsv"), self.serialize()).is_ok() {
-                self.dirty = false;
-            }
+        if let Some(d) = data_dir()
+            && std::fs::write(d.join("history.tsv"), self.serialize()).is_ok()
+        {
+            self.dirty = false;
         }
     }
 

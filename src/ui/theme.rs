@@ -59,16 +59,15 @@ pub fn graph(ui: &mut egui::Ui, size: Vec2, series: &[(&Hist, Color32)], max: f3
         if n < 2 {
             continue;
         }
-        let pts: Vec<Pos2> = h
-            .0
-            .iter()
-            .enumerate()
-            .map(|(i, v)| {
-                let x = rect.left() + rect.width() * i as f32 / (n - 1) as f32;
-                let y = rect.bottom() - rect.height() * (v / max).clamp(0.0, 1.0);
-                Pos2::new(x, y)
-            })
-            .collect();
+        let pts: Vec<Pos2> =
+            h.0.iter()
+                .enumerate()
+                .map(|(i, v)| {
+                    let x = rect.left() + rect.width() * i as f32 / (n - 1) as f32;
+                    let y = rect.bottom() - rect.height() * (v / max).clamp(0.0, 1.0);
+                    Pos2::new(x, y)
+                })
+                .collect();
         if si == 0 {
             let fill = color.gamma_multiply(if dark { 0.30 } else { 0.22 });
             let mut mesh = egui::Mesh::default();
