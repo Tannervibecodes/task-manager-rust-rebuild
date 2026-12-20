@@ -40,7 +40,7 @@ jobs:
         run: cargo test
       - name: Release build
         run: cargo build --release
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: contains(matrix.toolchain, 'msvc')
         with:
           name: taskscope-exe
