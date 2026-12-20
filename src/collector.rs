@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use sysinfo::{Disks, Networks, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind, Users};
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::System::Diagnostics::ToolHelp::{
-    CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 
 use crate::model::*;
@@ -76,9 +76,24 @@ struct Fixed {
 }
 
 const SYSTEM_NAMES: &[&str] = &[
-    "system", "registry", "secure system", "memory compression", "system idle process", "idle", "smss.exe",
-    "csrss.exe", "wininit.exe", "winlogon.exe", "services.exe", "lsass.exe", "lsaiso.exe", "svchost.exe",
-    "fontdrvhost.exe", "dwm.exe", "spoolsv.exe", "lsm.exe",
+    "system",
+    "registry",
+    "secure system",
+    "memory compression",
+    "system idle process",
+    "idle",
+    "smss.exe",
+    "csrss.exe",
+    "wininit.exe",
+    "winlogon.exe",
+    "services.exe",
+    "lsass.exe",
+    "lsaiso.exe",
+    "svchost.exe",
+    "fontdrvhost.exe",
+    "dwm.exe",
+    "spoolsv.exe",
+    "lsm.exe",
 ];
 
 struct Collector {
@@ -160,17 +175,13 @@ impl Collector {
         self.sys.refresh_processes_specifics(
             ProcessesToUpdate::All,
             true,
-            ProcessRefreshKind::new()
-                .with_cpu()
-                .with_disk_usage()
-                .with_exe(UpdateKind::OnlyIfNotSet)
-                .with_user(UpdateKind::OnlyIfNotSet),
+            ProcessRefreshKind::new().with_cpu().with_disk_usage().with_exe(UpdateKind::OnlyIfNotSet).with_user(UpdateKind::OnlyIfNotSet),
         );
         self.nets.refresh();
         if self.tick % 15 == 1 {
             self.disks.refresh_list();
         }
-        if self.tick % 30 == 0 {
+        if self.tick.is_multiple_of(30) {
             self.users.refresh_list();
         }
         if let Some(p) = self.pdh.as_mut() {
@@ -329,11 +340,8 @@ impl Collector {
         let adapters = self.gpus.clone();
         let mut out = Vec::new();
         for (i, a) in adapters.iter().enumerate() {
-            let mut engines: Vec<(String, f32)> = eng
-                .iter()
-                .filter(|((l, _), _)| *l == a.luid)
-                .map(|((_, e), v)| (e.clone(), (*v as f32).min(100.0)))
-                .collect();
+            let mut engines: Vec<(String, f32)> =
+                eng.iter().filter(|((l, _), _)| *l == a.luid).map(|((_, e), v)| (e.clone(), (*v as f32).min(100.0))).collect();
             let order = ["3D", "Copy", "VideoDecode", "VideoProcessing"];
             engines.sort_by(|x, y| {
                 let ix = order.iter().position(|o| *o == x.0).unwrap_or(9);
@@ -342,10 +350,8 @@ impl Collector {
             });
             engines.truncate(4);
             let util = eng.iter().filter(|((l, _), _)| *l == a.luid).map(|(_, v)| *v as f32).fold(0.0, f32::max).min(100.0);
-            let engines = engines
-                .into_iter()
-                .map(|(name, u)| GpuEngine { hist: self.h(&format!("gpu{i}:{name}"), u), name, util: u })
-                .collect();
+            let engines =
+                engines.into_iter().map(|(name, u)| GpuEngine { hist: self.h(&format!("gpu{i}:{name}"), u), name, util: u }).collect();
             let du = ded.get(&a.luid).copied().unwrap_or(0.0) as u64;
             let su = shr.get(&a.luid).copied().unwrap_or(0.0) as u64;
             out.push(GpuSnap {
@@ -384,7 +390,7 @@ impl Collector {
             let mut kind = String::new();
             for d in self.disks.list() {
                 let mp = d.mount_point().to_string_lossy().trim_end_matches('\\').to_uppercase();
-                if letters.iter().any(|l| *l == mp) {
+                if letters.contains(&mp) {
                     capacity += d.total_space();
                     if kind.is_empty() {
                         kind = match d.kind() {
@@ -404,7 +410,7 @@ impl Collector {
             let w = write.get(inst).copied().unwrap_or(0.0);
             out.push(DiskSnap {
                 index,
-                system: letters.iter().any(|l| *l == sys_drive),
+                system: letters.contains(&sys_drive),
                 letters: letters.join(" "),
                 active,
                 read: r,
@@ -437,7 +443,13 @@ impl Collector {
                 !skip.iter().any(|s| n.contains(s)) && d.total_received() + d.total_transmitted() > 0
             })
             .map(|(name, d)| {
-                (name.clone(), d.transmitted() as f64 / dt as f64, d.received() as f64 / dt as f64, d.total_transmitted(), d.total_received())
+                (
+                    name.clone(),
+                    d.transmitted() as f64 / dt as f64,
+                    d.received() as f64 / dt as f64,
+                    d.total_transmitted(),
+                    d.total_received(),
+                )
             })
             .collect();
         rows.sort_by(|a, b| a.0.cmp(&b.0));
@@ -540,10 +552,7 @@ pub fn group_procs(procs: &mut [ProcInfo], sysroot: &str) {
         }
         let lname = p.name.to_lowercase();
         let lexe = p.exe.to_lowercase();
-        p.group = if SYSTEM_NAMES.contains(&lname.as_str())
-            || lexe.starts_with(sysroot)
-            || (lexe.is_empty() && p.session == 0)
-        {
+        p.group = if SYSTEM_NAMES.contains(&lname.as_str()) || lexe.starts_with(sysroot) || (lexe.is_empty() && p.session == 0) {
             Group::Windows
         } else {
             Group::Background

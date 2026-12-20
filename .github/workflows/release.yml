@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check the tag matches Cargo.toml
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          $ver = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ($tag -ne $ver) { throw "Tag v$tag does not match version $ver in Cargo.toml" }
+          "VERSION=$ver" >> $env:GITHUB_ENV
+
+      - name: Test
+        run: cargo test
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          & $iscc "/DAppVersion=$env:VERSION" installer\taskscope.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+
+      - name: Build the portable zip
+        shell: pwsh
+        run: |
+          $stage = "target\portable\Taskscope"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item target\release\taskscope.exe, README.md $stage
+          Copy-Item LICENSE "$stage\LICENSE.txt"
+          Compress-Archive -Path "$stage\*" -DestinationPath "target\installer\Taskscope-$env:VERSION-portable-x64.zip"
+
+      - name: Write checksums
+        shell: pwsh
+        working-directory: target/installer
+        run: |
+          Get-ChildItem -File | Where-Object Name -ne SHA256SUMS.txt | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.Name -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+
+      - name: Write release notes
+        shell: pwsh
+        run: |
+          $log = Get-Content CHANGELOG.md -Raw
+          $pattern = "(?s)## \[$([regex]::Escape($env:VERSION))\][^\n]*\n(.*?)(?=\n## \[|\n\[[^\]]+\]: |\z)"
+          $m = [regex]::Match($log, $pattern)
+          $body = if ($m.Success) { $m.Groups[1].Value.Trim() } else { "See CHANGELOG.md." }
+          $body += "`n`n## Download`n`n- **Taskscope-$env:VERSION-setup-x64.exe**: installer. Adds a Start menu entry and an uninstaller.`n- **Taskscope-$env:VERSION-portable-x64.zip**: no install, unzip and run ``taskscope.exe``.`n`nThe files aren't code-signed yet, so Windows SmartScreen may warn the first time. Choose **More info → Run anyway**. Checksums are in ``SHA256SUMS.txt``."
+          Set-Content -Encoding utf8 target\notes.md $body
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem target\installer -File | ForEach-Object FullName
+          gh release create $env:GITHUB_REF_NAME @files --title "Taskscope $env:VERSION" --notes-file target\notes.md

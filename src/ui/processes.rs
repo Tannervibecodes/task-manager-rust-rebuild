@@ -148,20 +148,19 @@ impl App {
                     .add_enabled(eff_ok, egui::SelectableLabel::new(eff_on, "🍃 Efficiency mode"))
                     .on_disabled_hover_text("Select an app or background process")
                     .clicked()
+                    && let Some(p) = sel
                 {
-                    if let Some(p) = sel {
-                        let pids = if p.group == Group::App && p.app_root == p.pid {
-                            snap.procs.iter().filter(|x| x.app_root == p.pid).map(|x| x.pid).collect()
-                        } else {
-                            vec![p.pid]
-                        };
-                        acts.push(Action::Efficiency { pids, name: p.display().to_string(), on: !eff_on });
-                    }
+                    let pids = if p.group == Group::App && p.app_root == p.pid {
+                        snap.procs.iter().filter(|x| x.app_root == p.pid).map(|x| x.pid).collect()
+                    } else {
+                        vec![p.pid]
+                    };
+                    acts.push(Action::Efficiency { pids, name: p.display().to_string(), on: !eff_on });
                 }
-                if ui.add_enabled(sel.is_some(), egui::Button::new("⊘ End task")).clicked() {
-                    if let Some(p) = sel {
-                        acts.push(end_action(p));
-                    }
+                if ui.add_enabled(sel.is_some(), egui::Button::new("⊘ End task")).clicked()
+                    && let Some(p) = sel
+                {
+                    acts.push(end_action(p));
                 }
                 if ui.button("➕ Run new task").clicked() {
                     acts.push(Action::RunDialog);
@@ -170,12 +169,7 @@ impl App {
         });
         ui.separator();
 
-        let totals = [
-            fmt::pct(snap.cpu.total),
-            fmt::pct(snap.mem_pct()),
-            fmt::pct(snap.disk_pct()),
-            fmt::pct(snap.gpu_pct()),
-        ];
+        let totals = [fmt::pct(snap.cpu.total), fmt::pct(snap.mem_pct()), fmt::pct(snap.disk_pct()), fmt::pct(snap.gpu_pct())];
         let sel_row = self.sel_pid.and_then(|pid| {
             rows.iter().position(|r| match r {
                 Row::Proc { idx, .. } => snap.procs[*idx].pid == pid,
@@ -298,10 +292,10 @@ impl App {
                         if resp.clicked() {
                             new_sel = Some(p.pid);
                         }
-                        if resp.double_clicked() {
-                            if let Some(w) = &p.window {
-                                acts.push(Action::SwitchTo(w.hwnd));
-                            }
+                        if resp.double_clicked()
+                            && let Some(w) = &p.window
+                        {
+                            acts.push(Action::SwitchTo(w.hwnd));
                         }
                         resp.context_menu(|ui| {
                             new_sel = Some(p.pid);
@@ -321,15 +315,15 @@ impl App {
         if let Some(s) = new_sel {
             self.sel_pid = Some(s);
         }
-        if let Some(r) = toggle_app {
-            if !self.expanded.remove(&r) {
-                self.expanded.insert(r);
-            }
+        if let Some(r) = toggle_app
+            && !self.expanded.remove(&r)
+        {
+            self.expanded.insert(r);
         }
-        if let Some(g) = toggle_group {
-            if !self.collapsed_groups.remove(&g) {
-                self.collapsed_groups.insert(g);
-            }
+        if let Some(g) = toggle_group
+            && !self.collapsed_groups.remove(&g)
+        {
+            self.collapsed_groups.insert(g);
         }
         for a in acts {
             self.request(a);

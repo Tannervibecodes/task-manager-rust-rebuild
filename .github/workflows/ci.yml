@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Build and test (${{ matrix.toolchain }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: [stable-x86_64-pc-windows-msvc, stable-x86_64-pc-windows-gnu]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.toolchain }}
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.toolchain }}
+      - name: Format
+        if: contains(matrix.toolchain, 'msvc')
+        run: cargo fmt --check
+      - name: Clippy
+        if: contains(matrix.toolchain, 'msvc')
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test
+        run: cargo test
+      - name: Release build
+        run: cargo build --release
+      - uses: actions/upload-artifact@v5
+        if: contains(matrix.toolchain, 'msvc')
+        with:
+          name: taskscope-exe
+          path: target/release/taskscope.exe
+          retention-days: 14

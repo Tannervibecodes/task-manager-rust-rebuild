@@ -1,23 +1,18 @@
 use std::collections::HashMap;
 use std::ffi::c_void;
 
-use windows::Win32::Foundation::{
-    CloseHandle, BOOL, FILETIME, HANDLE, HWND, LPARAM, MAX_PATH,
-};
-use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
-use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+use windows::Win32::Foundation::{BOOL, CloseHandle, FILETIME, HANDLE, HWND, LPARAM, MAX_PATH};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
 use windows::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::SystemInformation::{
-    IMAGE_FILE_MACHINE, IMAGE_FILE_MACHINE_AMD64, IMAGE_FILE_MACHINE_ARM64, IMAGE_FILE_MACHINE_I386,
-    IMAGE_FILE_MACHINE_UNKNOWN,
+    IMAGE_FILE_MACHINE, IMAGE_FILE_MACHINE_AMD64, IMAGE_FILE_MACHINE_ARM64, IMAGE_FILE_MACHINE_I386, IMAGE_FILE_MACHINE_UNKNOWN,
 };
 use windows::Win32::System::Threading::*;
-use windows::Win32::UI::Controls::Dialogs::{
-    GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST, OPENFILENAMEW,
-};
-use windows::Win32::UI::Shell::{ShellExecuteExW, ShellExecuteW, SEE_MASK_INVOKEIDLIST, SHELLEXECUTEINFOW};
+use windows::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST, OPENFILENAMEW};
+use windows::Win32::UI::Shell::{SEE_MASK_INVOKEIDLIST, SHELLEXECUTEINFOW, ShellExecuteExW, ShellExecuteW};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -56,9 +51,7 @@ impl Drop for Proc {
 
 impl Proc {
     pub fn open(pid: u32, access: PROCESS_ACCESS_RIGHTS) -> Result<Self, String> {
-        unsafe { OpenProcess(access, false, pid) }
-            .map(Proc)
-            .map_err(|e| last_error(&format!("Could not open process {pid}"), e))
+        unsafe { OpenProcess(access, false, pid) }.map(Proc).map_err(|e| last_error(&format!("Could not open process {pid}"), e))
     }
     pub fn query(pid: u32) -> Option<Self> {
         Self::open(pid, PROCESS_QUERY_LIMITED_INFORMATION).ok()
@@ -110,10 +103,7 @@ pub fn proc_facts(p: &Proc) -> ProcFacts {
 }
 
 fn efficiency_state(p: &Proc) -> bool {
-    let mut s = PROCESS_POWER_THROTTLING_STATE {
-        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
-        ..Default::default()
-    };
+    let mut s = PROCESS_POWER_THROTTLING_STATE { Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION, ..Default::default() };
     unsafe {
         GetProcessInformation(
             p.h(),
@@ -179,14 +169,8 @@ pub enum Priority {
 }
 
 impl Priority {
-    pub const ALL: [Priority; 6] = [
-        Priority::Realtime,
-        Priority::High,
-        Priority::AboveNormal,
-        Priority::Normal,
-        Priority::BelowNormal,
-        Priority::Low,
-    ];
+    pub const ALL: [Priority; 6] =
+        [Priority::Realtime, Priority::High, Priority::AboveNormal, Priority::Normal, Priority::BelowNormal, Priority::Low];
     pub fn label(self) -> &'static str {
         match self {
             Priority::Realtime => "Realtime",
@@ -266,19 +250,17 @@ pub fn app_windows() -> HashMap<u32, WinInfo> {
             if !IsWindowVisible(hwnd).as_bool() {
                 return true.into();
             }
-            if let Ok(owner) = GetWindow(hwnd, GW_OWNER) {
-                if !owner.is_invalid() {
-                    return true.into();
-                }
+            if let Ok(owner) = GetWindow(hwnd, GW_OWNER)
+                && !owner.is_invalid()
+            {
+                return true.into();
             }
             let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
             if ex & WS_EX_TOOLWINDOW.0 != 0 {
                 return true.into();
             }
             let mut cloaked = 0u32;
-            if DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut cloaked as *mut _ as *mut c_void, 4).is_ok()
-                && cloaked != 0
-            {
+            if DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut cloaked as *mut _ as *mut c_void, 4).is_ok() && cloaked != 0 {
                 return true.into();
             }
             let mut buf = [0u16; 256];
@@ -322,14 +304,7 @@ pub fn switch_to(hwnd: isize) {
 
 fn shell(verb: &str, file: &str, params: &str) -> Result<(), String> {
     let r = unsafe {
-        ShellExecuteW(
-            HWND::default(),
-            &HSTRING::from(verb),
-            &HSTRING::from(file),
-            &HSTRING::from(params),
-            PCWSTR::null(),
-            SW_SHOWNORMAL,
-        )
+        ShellExecuteW(HWND::default(), &HSTRING::from(verb), &HSTRING::from(file), &HSTRING::from(params), PCWSTR::null(), SW_SHOWNORMAL)
     };
     if r.0 as isize > 32 {
         Ok(())
@@ -423,11 +398,7 @@ pub fn browse_for_program() -> Option<String> {
         Flags: OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
         ..Default::default()
     };
-    if unsafe { GetOpenFileNameW(&mut ofn) }.as_bool() {
-        Some(from_wide(&file))
-    } else {
-        None
-    }
+    if unsafe { GetOpenFileNameW(&mut ofn) }.as_bool() { Some(from_wide(&file)) } else { None }
 }
 
 pub fn is_elevated() -> bool {
@@ -481,8 +452,7 @@ pub fn file_info(path: &str) -> FileInfo {
         let mut langs: Vec<String> = Vec::new();
         let mut ptr: *mut c_void = std::ptr::null_mut();
         let mut len = 0u32;
-        if VerQueryValueW(buf.as_ptr() as *const c_void, &HSTRING::from("\\VarFileInfo\\Translation"), &mut ptr, &mut len)
-            .as_bool()
+        if VerQueryValueW(buf.as_ptr() as *const c_void, &HSTRING::from("\\VarFileInfo\\Translation"), &mut ptr, &mut len).as_bool()
             && len >= 4
         {
             let pairs = std::slice::from_raw_parts(ptr as *const u16, (len / 2) as usize);
@@ -507,15 +477,15 @@ pub fn file_info(path: &str) -> FileInfo {
             None
         };
         for l in &langs {
-            if out.description.is_empty() {
-                if let Some(v) = query(l, "FileDescription") {
-                    out.description = v;
-                }
+            if out.description.is_empty()
+                && let Some(v) = query(l, "FileDescription")
+            {
+                out.description = v;
             }
-            if out.company.is_empty() {
-                if let Some(v) = query(l, "CompanyName") {
-                    out.company = v;
-                }
+            if out.company.is_empty()
+                && let Some(v) = query(l, "CompanyName")
+            {
+                out.company = v;
             }
         }
     }

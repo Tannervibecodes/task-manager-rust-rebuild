@@ -194,13 +194,13 @@ impl App {
             self.status = Some((msg, err, Instant::now()));
             self.svc_loaded = None;
         }
-        if let Some(rx) = &self.svc_rx {
-            if let Ok(r) = rx.try_recv() {
-                self.svc_rx = None;
-                match r {
-                    Ok(v) => self.services = v,
-                    Err(e) => self.error(e),
-                }
+        if let Some(rx) = &self.svc_rx
+            && let Ok(r) = rx.try_recv()
+        {
+            self.svc_rx = None;
+            match r {
+                Ok(v) => self.services = v,
+                Err(e) => self.error(e),
             }
         }
         let services_needed = matches!(self.page, Page::Services | Page::Details | Page::Processes);
@@ -475,9 +475,7 @@ impl App {
                 let w = (ui.available_width() * 0.45).clamp(200.0, 460.0);
                 ui.add_space((ui.available_width() - w) / 2.0 - 60.0);
                 let r = ui.add(
-                    egui::TextEdit::singleline(&mut self.search)
-                        .hint_text("🔍 Type a name, publisher or PID to search")
-                        .desired_width(w),
+                    egui::TextEdit::singleline(&mut self.search).hint_text("🔍 Type a name, publisher or PID to search").desired_width(w),
                 );
                 if ui.input(|i| i.modifiers.ctrl && i.key_pressed(Key::F)) {
                     r.request_focus();
@@ -495,10 +493,8 @@ impl App {
             ui.add_space(6.0);
             let item = |ui: &mut egui::Ui, page: Page, current: Page| -> bool {
                 let text = if collapsed { page.icon().to_string() } else { format!("{}   {}", page.icon(), page.label()) };
-                let r = ui.add_sized(
-                    [ui.available_width(), 34.0],
-                    egui::SelectableLabel::new(page == current, RichText::new(text).size(14.0)),
-                );
+                let r =
+                    ui.add_sized([ui.available_width(), 34.0], egui::SelectableLabel::new(page == current, RichText::new(text).size(14.0)));
                 let r = if collapsed { r.on_hover_text(page.label()) } else { r };
                 r.clicked()
             };
@@ -530,13 +526,13 @@ impl App {
                     ))
                     .small(),
                 );
-                if let Some((msg, err, t)) = &self.status {
-                    if t.elapsed() < Duration::from_secs(10) {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let c = if *err { Palette::DANGER } else { ui.visuals().text_color() };
-                            ui.add(egui::Label::new(RichText::new(msg).small().color(c)).truncate());
-                        });
-                    }
+                if let Some((msg, err, t)) = &self.status
+                    && t.elapsed() < Duration::from_secs(10)
+                {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let c = if *err { Palette::DANGER } else { ui.visuals().text_color() };
+                        ui.add(egui::Label::new(RichText::new(msg).small().color(c)).truncate());
+                    });
                 }
             });
         });
@@ -555,8 +551,11 @@ impl App {
                     ui.label(&c.body);
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {
-                        let ok = egui::Button::new(RichText::new(&c.ok).color(egui::Color32::WHITE))
-                            .fill(if c.dangerous { Palette::DANGER } else { Palette::ACCENT });
+                        let ok = egui::Button::new(RichText::new(&c.ok).color(egui::Color32::WHITE)).fill(if c.dangerous {
+                            Palette::DANGER
+                        } else {
+                            Palette::ACCENT
+                        });
                         if ui.add(ok).clicked() {
                             go = true;
                         }
@@ -595,10 +594,10 @@ impl App {
                         if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                             submit = true;
                         }
-                        if ui.button("Browse…").clicked() {
-                            if let Some(f) = win::browse_for_program() {
-                                d.cmd = if f.contains(' ') { format!("\"{f}\"") } else { f };
-                            }
+                        if ui.button("Browse…").clicked()
+                            && let Some(f) = win::browse_for_program()
+                        {
+                            d.cmd = if f.contains(' ') { format!("\"{f}\"") } else { f };
                         }
                     });
                     ui.checkbox(&mut d.admin, "Create this task with administrative privileges");
@@ -720,16 +719,20 @@ impl App {
                 ui.label("Taskscope is running as administrator.");
             } else {
                 ui.label("Some actions (other users' processes, services, machine-wide startup entries) need administrator rights.");
-                if ui.button("Restart as administrator").clicked() {
-                    if let Err(e) = win::restart_as_admin() {
-                        self.error(e);
-                    }
+                if ui.button("Restart as administrator").clicked()
+                    && let Err(e) = win::restart_as_admin()
+                {
+                    self.error(e);
                 }
             }
 
             section(ui, "About");
-            ui.label("Taskscope 0.1: a process and performance monitor for Windows, written in Rust.");
-            ui.label(format!("Settings are stored in {}", crate::settings::data_dir().map(|d| d.display().to_string()).unwrap_or_default()));
+            ui.label(format!("Taskscope {}: a process and performance monitor for Windows, written in Rust.", env!("CARGO_PKG_VERSION")));
+            ui.hyperlink_to("Source code and releases", "https://github.com/Tannervibecodes/task-manager-rust-rebuild");
+            ui.label(format!(
+                "Settings are stored in {}",
+                crate::settings::data_dir().map(|d| d.display().to_string()).unwrap_or_default()
+            ));
         });
     }
 
@@ -768,11 +771,13 @@ impl App {
             self.startup_loaded = false;
         }
         let typing = ctx.wants_keyboard_input();
-        if del && !typing && matches!(self.page, Page::Processes | Page::Details) {
-            if let Some(p) = self.sel_pid.and_then(|pid| self.snap.procs.iter().find(|p| p.pid == pid)) {
-                let a = Action::EndTask { pid: p.pid, name: p.display().to_string(), critical: p.critical };
-                self.request(a);
-            }
+        if del
+            && !typing
+            && matches!(self.page, Page::Processes | Page::Details)
+            && let Some(p) = self.sel_pid.and_then(|pid| self.snap.procs.iter().find(|p| p.pid == pid))
+        {
+            let a = Action::EndTask { pid: p.pid, name: p.display().to_string(), critical: p.critical };
+            self.request(a);
         }
     }
 }
