@@ -1,0 +1,66 @@
+feature,area,priority,original,clone,notes
+Nav rail with all pages,shell,must,yes,no,
+Live refresh on a timer,shell,must,yes,no,
+Search box filters processes by name or PID,shell,must,yes,no,
+Process list with CPU and memory per process,processes,must,yes,no,
+Disk usage per process,processes,must,yes,no,
+Group into Apps / Background / Windows processes,processes,must,yes,no,
+Expand an app to its child processes,processes,must,yes,no,
+Sort by any column,processes,must,yes,no,
+Column totals in headers,processes,must,yes,no,
+Heat shading on usage cells,processes,must,yes,no,
+End task,processes,must,yes,no,
+Confirm before ending a critical system process,processes,must,yes,no,
+Context menu (end / details / open location / properties),processes,must,yes,no,
+CPU graph with utilization and speed,performance,must,yes,no,
+CPU stats (processes threads handles uptime cores logical processors),performance,must,yes,no,
+Memory graph and stats (in use available committed),performance,must,yes,no,
+Disk graph per disk (active time read write),performance,must,yes,no,
+Network graph per adapter (send receive),performance,must,yes,no,
+Resource list with sparklines,performance,must,yes,no,
+Startup apps list (HKCU HKLM Run and Startup folder),startup,must,yes,no,
+Enable / disable startup app,startup,must,yes,no,
+Details table (PID status user CPU memory arch description),details,must,yes,no,
+Set priority,details,must,yes,no,
+End process tree,details,must,yes,no,
+Services list (name PID description status group),services,must,yes,no,
+Start / stop / restart service,services,must,yes,no,
+Users page with per-user totals,users,must,yes,no,
+Run new task dialog,shell,must,yes,no,
+Run new task as administrator,shell,must,yes,no,
+Real-time update speed setting (high normal low paused),settings,must,yes,no,
+GPU usage per process,processes,should,yes,no,PDH GPU Engine counters
+Network usage per process,processes,should,yes,no,needs ETW kernel tracing and admin
+Efficiency mode,processes,should,yes,no,EcoQoS via SetProcessInformation plus idle priority
+Status column (suspended / efficiency mode),processes,should,yes,no,
+Switch to (bring an app's window to front),processes,should,yes,no,
+Search online for a process,processes,should,yes,no,opens the default browser
+GPU graph and stats,performance,should,yes,no,
+Per-logical-processor CPU graphs,performance,should,yes,no,
+CPU base speed sockets and cache sizes,performance,should,yes,no,
+Memory composition bar,performance,should,yes,no,
+Copy performance summary to clipboard,performance,should,yes,no,
+Set affinity dialog,details,should,yes,no,
+Go to service(s) from a process,details,should,yes,no,
+Go to details from a service,services,should,yes,no,
+Open Services console,services,should,yes,no,
+Startup impact rating,startup,should,yes,no,Windows measures it at boot. Clone estimates it
+Startup publisher column,startup,should,yes,no,from the file's version info
+Disconnect / sign off a user,users,should,yes,no,
+App history (CPU time and network per app),app history,should,yes,no,Taskscope keeps its own history from first run
+Theme setting (light dark system),settings,should,yes,no,
+Default start page setting,settings,should,yes,no,
+Always on top,settings,should,yes,no,
+Summary (graph-only) view,performance,could,yes,no,
+Create memory dump file,details,could,yes,no,
+Analyze wait chain,details,could,yes,no,
+UAC virtualization column,details,could,yes,no,
+Select columns on Details,details,could,yes,no,
+Power usage and power usage trend columns,processes,could,yes,no,Windows' estimate. Clone would be a heuristic
+Minimize on use / hide when minimized,settings,could,yes,no,
+Tray icon with CPU meter,shell,could,yes,no,
+Open Resource Monitor,performance,could,yes,no,launches resmon.exe
+Provide feedback,shell,could,yes,skip,Microsoft's Feedback Hub is their service
+Windows' own pre-install app history,app history,could,yes,skip,lives in the system SRUM database. Clone records its own
+Microsoft name and icons,brand,could,yes,skip,trademarks. The clone is Taskscope with open icons
+Replace Ctrl+Shift+Esc system handler,shell,could,yes,skip,replaces part of Windows. The user can do it by hand if they want
